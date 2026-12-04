@@ -4,7 +4,9 @@ These are the source inputs for Bamboo's validated local `hyprland 0.57.2-12.1` 
 
 The installed policy is documented in `usr/share/doc/hyprland-clipboard-guard/README.md` at the repository root. The currently working package pair is preserved separately under `/var/lib/hyprland-clipboard-guard/packages/` on the host.
 
-For a replacement, update the recipe from the corresponding Omarchy release, rebase the patch without fuzzy matches, rebuild against the intended libraries and inspect the package. Compile the synthetic X11 source, then test the extracted candidate in an isolated nested compositor:
+The automatic updater installs these inputs under `/usr/local/share/hyprland-clipboard` and performs the recipe carry and isolated test cycle for normal full updates. See `hyprland-clipboard-update --status` for the last attempt.
+
+For a manual investigation, update the recipe from the corresponding Omarchy release, rebase the patch without fuzzy matches, rebuild against the intended libraries and inspect the package. Compile the synthetic X11 source, then test the extracted candidate in an isolated nested compositor:
 
 ```sh
 mkdir -p evidence

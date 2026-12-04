@@ -1,34 +1,32 @@
-# Hyprland clipboard update protection
+# Hyprland clipboard updates
 
-Bamboo runs a locally patched Hyprland 0.57.2-12.1 with the matching Omarchy titlebars plugin. The original clipboard bridge leaked X11 property replies and truncated large copies when a Wayland receiver read slowly. The patched package passed eight synthetic clipboard cases, including backpressure, concurrent transfers, primary selection, cancellation and reverse transfers. The exact installed binary has SHA-256 `126432722638cb82e11c63983d2433cceef52870003ad29431ccabfe35806be8`.
+Bamboo's normal Omarchy full update carries the clipboard fix forward automatically. It builds a new Hyprland and matching titlebars pair before the system package transaction, then admits only the exact archives that pass regression. There are no permanent `IgnorePkg` holds and no automatic desktop restarts.
 
-## Automatic update behavior
+## Build and admission
 
-`/etc/pacman.d/hyprland-clipboard.conf`, included from pacman's options section, holds `hyprland` and `omarchy-hyprland-titlebars`. The local Omarchy updater reads the effective `IgnorePkg` patterns before adding explicit compatibility targets. Other packages continue through the normal dependency-checked update transaction.
+`hyprland-clipboard-update --prepare` refreshes the effective repository snapshot, selects the published Omarchy recipes, preserves their existing checksummed patches, and adds the local clipboard patch with zero fuzz. A recipe or dependency snapshot change triggers a rebuild. If the patch no longer applies, the unpatched upstream candidate must pass the same complete suite before it can replace the local fix.
 
-`/etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook` aborts before a transaction can install, upgrade, downgrade, reinstall or remove either protected package. It also matches the compositor executables and the titlebars library by path, protecting against replacement packages with different names. Explicit repository targets, local `pacman -U` archives and dependency-driven replacements cannot silently bypass this check. A transaction requiring an incompatible library or compositor upgrade must remain blocked until a matching tested pair is ready; do not force dependencies.
+Builds run unprivileged in a rootless Podman container against the pending package databases, using a digest-pinned Arch build image and public packager keyrings. Package signatures remain required. The build has bounded CPU/RAM; only a separate regression container receives the parent Wayland socket and GPU render nodes. Primary DRM devices are excluded. Its nested compositor has a separate clipboard, runtime directory and session management. The running desktop stays open.
 
-Run `/usr/local/libexec/hyprland-clipboard-guard --check` to check the package holds and tested binary. There is no environment-variable bypass and no automatic unpin based on a version number. The hold is temporary, pending a validated replacement. It does not claim that the patch applies unchanged to unseen releases.
+The gate requires eight exact clipboard transfers (direct, large, delayed reader, concurrent, aborted reader, primary and reverse direction), less than 16 MiB retained anonymous growth, a live compositor and a loaded titlebars plugin. Successful compilation alone cannot admit a package.
 
-## Updating to a replacement
+Publication uses normal sudo authentication. The publisher checks package identities and hashes, copies immutable archives to the root-owned local repository, and records the test proof in `/var/lib/hyprland-clipboard-guard/approved.json`. The pacman pretransaction hook binds the actual transaction to those exact local archive bytes, rejecting stock or manual unvalidated replacements and protected removals. The local repository precedes other providers; the updater preserves its existing CachyOS/NVIDIA policy and performs the normal dependency-checked full upgrade against the tested snapshot.
 
-1. Obtain the current Omarchy package recipe and retain its required patches. Rebase the clipboard patch onto the new source, or confirm that upstream contains the complete backpressure and transfer-routing fix before dropping it. Keep source checksums and package metadata current.
-2. Build the candidate unprivileged with bounded CPU/RAM. If its ABI changes, build a matching titlebars plugin too. The recovery source includes the original recipe, patch and regression programs under `maintenance/hyprland-clipboard/` in the arch-config repository; the original investigation is `/home/panda/dev/checkouts/hyprland-clipboard-fix-20261204`.
-3. Extract the candidate into a staging directory and run the eight clipboard cases with the matching plugin. Require complete, byte-identical payloads, low retained anonymous RAM, a live compositor, and successful plugin loading. Inspect package files and dependencies. A newer version number or a successful compile is insufficient.
-4. Preserve the working package pair under `/var/lib/hyprland-clipboard-guard/packages/` before replacing it. Disable only this hook for the explicitly approved, validated transaction, then restore it even if installation fails. For example, use a root shell with a trap:
+Any download, patch, build, plugin, content or memory failure stops the update before replacing the working pair. No dependency checks or signature checks are disabled. Repair the reported cause and retry the normal update. Do not force dependencies or bypass the hook.
 
-   ```sh
-   hook=/etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook
-   mv "$hook" "$hook.disabled"
-   trap 'mv "$hook.disabled" "$hook"' EXIT HUP INT TERM
-   pacman -U /absolute/path/to/validated-hyprland.pkg.tar.zst /absolute/path/to/matching-titlebars.pkg.tar.zst
-   ```
+## Status and evidence
 
-5. Keep the holds while carrying a local patch. Update the helper's expected binary digest, saved package pair and source metadata to the newly validated artifacts. Restart the desktop only at an agreed time, then verify the active executable, displays, plugin, configuration and RAM.
-6. Retire the holds and hook only after an upstream-provided pair passes the same regression. Remove only the clipboard-specific Include, policy file, hook and helper; preserve unrelated pacman configuration. Keep a verified rollback package.
+```sh
+hyprland-clipboard-update --status
+/usr/local/libexec/hyprland-clipboard-guard --check
+```
 
-## Recovery
+The last attempt is in `~/.cache/hyprland-clipboard/status.json`; its job directory contains build outputs, `proof.json`, regression results and the nested compositor log. The root approval catalogue records source commit, dependency snapshot, build-image digest, patch mode, package hashes and test results. An unchanged snapshot reuses the admitted pair. Native updater integration lives in the local Omarchy overlay so its existing update wrapper carries it through upstream updates.
 
-The root-owned package copies under `/var/lib/hyprland-clipboard-guard/packages/` are outside package-cache cleanup. Restore that known-good pair using the controlled hook-disable procedure above, then restart the session at an agreed time. Existing compositor processes keep running until restarted.
+## Recovery and ownership
 
-To undo just this protection, remove the clipboard-specific Include from `/etc/pacman.conf`, the policy file, hook and helper. The installation's original pacman configuration is retained under `/var/lib/hyprland-clipboard-guard/rollback/`; do not blindly restore it over later unrelated configuration changes. No running session restart is needed to enable or remove the update protection.
+The initial known-good pair stays outside cache cleanup in `/var/lib/hyprland-clipboard-guard/packages/`. The local repository retains the installed pair and the two newest approved pairs. The migration backup is under `/var/lib/hyprland-clipboard-guard/automatic-update-rollback/`; restore its reviewed files to return to the earlier guarded hold policy. Do not overwrite unrelated later pacman changes.
+
+For an emergency package rollback, use a complete known-good pair and temporarily disable only this hook in a root shell with a trap restoring it. Run a dependency-checked `pacman -U` transaction, then restore/check policy and restart the desktop at an agreed time. A package rollback may require matching library rollback; never force dependencies. Existing compositor processes continue until the session is restarted.
+
+Tracked helpers are in `usr/local/` in arch-config. The root-owned maintenance inputs are installed at `/usr/local/share/hyprland-clipboard`; their reviewed source is `maintenance/hyprland-clipboard/`. Runtime databases, image layers, archives and test outputs stay out of Git. The package recipe and tests remain the retirement gate when upstream fixes the clipboard bridge.

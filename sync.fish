@@ -66,8 +66,13 @@ printf 'System source: %s\nUser config source: %s\nDestination: %s\n' "$source_r
 set excludes --exclude=private.fish --exclude=fish_variables\* --exclude=\*history\* --exclude=\*.log --exclude=\*.db\* --exclude=\*.sqlite\* --exclude=\*.sock --exclude=\*.pid --exclude=\*.key --exclude=\*.pem --exclude=\*.env --exclude=\*secret\* --exclude=\*credential\* --exclude=\*token\*
 set sources etc/makepkg.conf etc/pacman.conf etc/fstab etc/environment etc/sysctl.d etc/systemd etc/security/limits.conf etc/udev/rules.d etc/ananicy.d
 # Keep the local clipboard fix's protection recoverable without capturing runtime state.
-for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/share/doc/hyprland-clipboard-guard/README.md
+for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/local/libexec/hyprland-clipboard-publish usr/local/bin/hyprland-clipboard-update usr/share/doc/hyprland-clipboard-guard/README.md
     if test -f "$source_root/$relative"
+        set -a sources $relative
+    end
+end
+for relative in usr/local/lib/hyprland_clipboard
+    if test -d "$source_root/$relative"
         set -a sources $relative
     end
 end

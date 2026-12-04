@@ -113,6 +113,9 @@ class CaptureTests(unittest.TestCase):
         paths = ("etc/pacman.d/hyprland-clipboard.conf",
                  "etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook",
                  "usr/local/libexec/hyprland-clipboard-guard",
+                 "usr/local/libexec/hyprland-clipboard-publish",
+                 "usr/local/bin/hyprland-clipboard-update",
+                 "usr/local/lib/hyprland_clipboard/builder.py",
                  "usr/share/doc/hyprland-clipboard-guard/README.md")
         for relative in (*paths, "var/lib/hyprland-clipboard-guard/runtime.json"):
             path = self.source / relative
