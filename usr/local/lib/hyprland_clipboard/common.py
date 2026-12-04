@@ -8,6 +8,7 @@ from urllib.parse import unquote, urlparse
 
 STATE = Path('/var/lib/hyprland-clipboard-guard')
 REPO = STATE / 'repo'
+PACKAGE_CACHE = Path('/var/cache/pacman/pkg')
 NAMES = {'hyprland', 'omarchy-hyprland-titlebars'}
 LOG = None
 CASES = {'small-direct', 'large-fast', 'large-backpressure', 'concurrent-0', 'concurrent-1',
@@ -80,9 +81,21 @@ def validate_plan(lines, catalog, repo=REPO):
         if parsed.scheme not in ('', 'file'):
             raise ValueError('Unvalidated remote replacement: ' + name)
         path = Path(unquote(parsed.path if parsed.scheme else location)).resolve()
-        if (not item or path.parent != repo.resolve() or path.name != item['file']
-                or not path.is_file() or digest(path) != item['sha256']):
+        if (not item or path.name != item['file'] or not path.is_file()
+                or digest(path) != item['sha256']):
             raise ValueError('Unvalidated package archive: ' + name)
+        if path.parent == PACKAGE_CACHE.resolve():
+            # Once downloaded, pacman's %l resolves to its cache rather than
+            # the repository URL. Bind both copies to the same approved bytes.
+            for entry in (path, path.parent):
+                info = entry.stat()
+                if info.st_uid != 0 or info.st_mode & 0o022:
+                    raise ValueError('Untrusted package cache permissions: ' + name)
+            canonical = repo / item['file']
+            if not canonical.is_file() or digest(canonical) != item['sha256']:
+                raise ValueError('Canonical approved archive is missing or changed: ' + name)
+        elif path.parent != repo.resolve():
+            raise ValueError('Unvalidated package archive location: ' + name)
         selected[name] = item
     return selected
 

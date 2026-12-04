@@ -1,3 +1,5 @@
+import os
+from unittest import mock
 import contextlib
 import io
 import subprocess
@@ -39,6 +41,43 @@ class AdmissionTests(unittest.TestCase):
         for version, location in [('2.0-1', str(self.file)), ('1.0-1', '/tmp/' + self.file.name)]:
             with self.subTest(version=version), self.assertRaises(ValueError):
                 validate_plan(f'hyprland\t{version}\t{location}', self.catalog, self.repo)
+
+    def cache_copy(self):
+        self.cache = self.repo / 'cache'
+        self.cache.mkdir()
+        self.cached = self.cache / self.file.name
+        self.cached.write_bytes(self.file.read_bytes())
+        original_stat = Path.stat
+        def root_stat(path, *args, **kwargs):
+            result = original_stat(path, *args, **kwargs)
+            if path in (self.cache, self.cached):
+                fields = list(result); fields[4] = 0
+                return os.stat_result(fields)
+            return result
+        return root_stat
+
+    def test_approved_root_cache_copy_is_admitted_after_download(self):
+        root_stat = self.cache_copy()
+        with mock.patch.object(common, 'PACKAGE_CACHE', self.cache, create=True), mock.patch.object(Path, 'stat', root_stat):
+            selected = validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
+            self.assertEqual(selected['hyprland'], self.item)
+            self.cached.write_bytes(b'corrupted download')
+            with self.assertRaises(ValueError):
+                validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
+
+    def test_cache_requires_root_ownership_and_canonical_approved_archive(self):
+        root_stat = self.cache_copy()
+        with mock.patch.object(common, 'PACKAGE_CACHE', self.cache, create=True):
+            with self.assertRaises(ValueError):
+                validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
+            with mock.patch.object(Path, 'stat', root_stat):
+                self.cached.chmod(0o666)
+                with self.assertRaises(ValueError):
+                    validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
+                self.cached.chmod(0o644)
+                self.file.write_bytes(b'canonical archive changed')
+                with self.assertRaises(ValueError):
+                    validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
 
     def test_read_only_resolution_preserves_transaction_and_drops_refresh(self):
         args = print_arguments(['pacman', '--config', '/tmp/policy.conf', '-Syyu', '--noconfirm', 'hyprland'])
