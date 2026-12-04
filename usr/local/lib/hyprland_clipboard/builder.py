@@ -163,7 +163,8 @@ filename=${1##*/}
 if [[ $filename == *.sig && -f /snapshot-signatures/$filename ]]; then
   cp -- "/snapshot-signatures/$filename" "$2"
 else
-  exec curl --fail --location --silent --show-error --connect-timeout 20 --max-time 600 --retry 2 --output "$2" "$1"
+  curl --fail --location --silent --show-error --connect-timeout 20 --max-time 600 --retry 2 --output "$2" "$1"
+  echo "Fetched $filename"
 fi
 """)
     (context / 'snapshot-download').chmod(0o755)
