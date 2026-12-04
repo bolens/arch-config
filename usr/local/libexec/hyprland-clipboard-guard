@@ -1,0 +1,40 @@
+#!/usr/bin/python3 -I
+"""Keep an unvalidated package transaction from replacing the local clipboard fix."""
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+PROTECTED = {'hyprland', 'omarchy-hyprland-titlebars'}
+EXPECTED_BINARY = '126432722638cb82e11c63983d2433cceef52870003ad29431ccabfe35806be8'
+HOOK_SHA256 = '26bdc4d0455fe5b2597d7d47788f710635a91073a491d38e92aff6f09dce9ab2'
+DOCUMENT = '/usr/share/doc/hyprland-clipboard-guard/README.md'
+
+
+def main():
+    if sys.argv[1:] == ['--check']:
+        held = set(subprocess.check_output(['/usr/bin/pacman-conf', 'IgnorePkg'], text=True).split())
+        digest = hashlib.file_digest(Path('/usr/bin/Hyprland').open('rb'), 'sha256').hexdigest()
+        hook = Path('/etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook')
+        hook_ok = (hook.is_file() and not hook.is_symlink() and hook.stat().st_uid == 0
+                   and not hook.stat().st_mode & 0o022
+                   and hashlib.sha256(hook.read_bytes()).hexdigest() == HOOK_SHA256)
+        if not PROTECTED <= held or digest != EXPECTED_BINARY or not hook_ok:
+            print('Hyprland clipboard protection needs attention; see ' + DOCUMENT, file=sys.stderr)
+            return 1
+        print('Tested Hyprland binary is installed; compositor and titlebars updates are held.')
+        return 0
+    if sys.argv[1:]:
+        print('Usage: hyprland-clipboard-guard [--check]', file=sys.stderr)
+        return 2
+    targets = ', '.join(sys.stdin.read(16384).splitlines()[:8])
+    print('Refusing to replace or remove the validated Hyprland clipboard fix.\n'
+          'Protected transaction targets: ' + targets + '\n'
+          'Build or obtain a replacement, run the clipboard regression and matching-plugin checks,\n'
+          'then follow the controlled replacement procedure in ' + DOCUMENT + '.\n'
+          'No package files have been changed by this transaction.', file=sys.stderr)
+    return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

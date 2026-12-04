@@ -79,7 +79,7 @@ class CaptureTests(unittest.TestCase):
         self.assertFalse((self.dest / ".git/logs/HEAD").exists(), "capture must not commit")
 
     def test_symlinked_capture_roots_fail_before_writes(self):
-        for relative in ("etc", "boot", "user-config"):
+        for relative in ("etc", "boot", "user-config", "usr"):
             for dangling in (False, True):
                 with self.subTest(relative=relative, dangling=dangling):
                     outside = self.root / (relative + "-outside")
@@ -108,6 +108,21 @@ class CaptureTests(unittest.TestCase):
         before = self.snapshot()
         self.assertNotEqual(self.run_capture("--apply").returncode, 0)
         self.assertEqual(self.snapshot(), before)
+
+    def test_clipboard_guard_recovery_inputs_are_captured_without_runtime_state(self):
+        paths = ("etc/pacman.d/hyprland-clipboard.conf",
+                 "etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook",
+                 "usr/local/libexec/hyprland-clipboard-guard",
+                 "usr/share/doc/hyprland-clipboard-guard/README.md")
+        for relative in (*paths, "var/lib/hyprland-clipboard-guard/runtime.json"):
+            path = self.source / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("guard recovery fixture\n")
+        result = self.run_capture("--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for relative in paths:
+            self.assertEqual((self.dest / relative).read_text(), "guard recovery fixture\n")
+        self.assertFalse((self.dest / "var").exists())
 
     def test_copy_failure_is_reported(self):
         self.stub("rsync", "exit 23\n")

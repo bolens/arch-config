@@ -42,7 +42,7 @@ for source in "$source_root/etc" "$source_root/boot" "$user_config_root"
 end
 # Explicit rsync destination paths follow directory symlinks, unlike copied links.
 # Reject capture roots before the first write, including dangling destinations.
-for relative in etc boot user-config
+for relative in etc boot user-config usr
     if test -L "$destination/$relative"
         echo "Capture destination must not be a symlink: $relative" >&2
         exit 2
@@ -65,6 +65,12 @@ printf 'System source: %s\nUser config source: %s\nDestination: %s\n' "$source_r
 # Ignored source names are excluded before copying, not merely hidden from git add.
 set excludes --exclude=private.fish --exclude=fish_variables\* --exclude=\*history\* --exclude=\*.log --exclude=\*.db\* --exclude=\*.sqlite\* --exclude=\*.sock --exclude=\*.pid --exclude=\*.key --exclude=\*.pem --exclude=\*.env --exclude=\*secret\* --exclude=\*credential\* --exclude=\*token\*
 set sources etc/makepkg.conf etc/pacman.conf etc/fstab etc/environment etc/sysctl.d etc/systemd etc/security/limits.conf etc/udev/rules.d etc/ananicy.d
+# Keep the local clipboard fix's protection recoverable without capturing runtime state.
+for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/share/doc/hyprland-clipboard-guard/README.md
+    if test -f "$source_root/$relative"
+        set -a sources $relative
+    end
+end
 if test -f "$source_root/boot/limine.conf"
     set -a sources boot/limine.conf
 else if test -f "$source_root/boot/limine/limine.conf"

@@ -1,0 +1,2 @@
+# Unified-diff context prefixes are part of these checksum-verified inputs.
+*.patch -whitespace
