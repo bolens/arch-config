@@ -110,13 +110,13 @@ def prepare_recipes(job, versions, serial):
     git = CACHE / 'recipes.git'
     if not git.exists():
         run('git', 'clone', '--bare', '--filter=blob:none', 'https://github.com/omacom/omarchy-pkgs.git', git)
-    run('git', '-C', git, 'fetch', '--depth=80', 'origin', 'master')
-    commits = capture('git', '-C', git, 'log', '--format=%H', 'FETCH_HEAD', '--', 'pkgbuilds/hyprland/PKGBUILD', 'pkgbuilds/omarchy-hyprland-titlebars/PKGBUILD').splitlines()
+    run('git', f'--git-dir={git}', 'fetch', '--depth=80', 'origin', 'master')
+    commits = capture('git', f'--git-dir={git}', 'log', '--format=%H', 'FETCH_HEAD', '--', 'pkgbuilds/hyprland/PKGBUILD', 'pkgbuilds/omarchy-hyprland-titlebars/PKGBUILD').splitlines()
     selected = None
     for commit in commits:
         matches = True
         for name in NAMES:
-            text = capture('git', '-C', git, 'show', f'{commit}:pkgbuilds/{name}/PKGBUILD')
+            text = capture('git', f'--git-dir={git}', 'show', f'{commit}:pkgbuilds/{name}/PKGBUILD')
             values = {key: value for key, value in re.findall(r'^(pkgver|pkgrel)=([0-9.]+)$', text, re.M)}
             matches &= values.get('pkgver', '') + '-' + values.get('pkgrel', '') == versions[name]
         if matches:
@@ -124,7 +124,7 @@ def prepare_recipes(job, versions, serial):
             break
     if not selected:
         raise RuntimeError('Published package pair and recipe history are not aligned; keeping the working pair')
-    archive = subprocess.Popen(['git', '-C', str(git), 'archive', selected, *['pkgbuilds/' + n for n in sorted(NAMES)]], stdout=subprocess.PIPE)
+    archive = subprocess.Popen(['git', f'--git-dir={git}', 'archive', selected, *['pkgbuilds/' + n for n in sorted(NAMES)]], stdout=subprocess.PIPE)
     run('bsdtar', '-xf', '-', '-C', job, stdin=archive.stdout)
     archive.stdout.close()
     if archive.wait(): raise RuntimeError('Recipe export failed')
