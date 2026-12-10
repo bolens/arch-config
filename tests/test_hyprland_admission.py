@@ -24,7 +24,8 @@ class AdmissionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.repo = Path(self.temp.name)
+        # Resolve symlinked temporary roots, such as /var on macOS, as the code does.
+        self.repo = Path(self.temp.name).resolve()
         self.file = self.repo / 'hyprland-1.0-1-x86_64.pkg.tar.zst'
         self.file.write_bytes(b'explicit synthetic archive fixture')
         self.item = {'name': 'hyprland', 'version': '1.0-1', 'file': self.file.name, 'sha256': digest(self.file)}
@@ -52,15 +53,20 @@ class AdmissionTests(unittest.TestCase):
         self.cache.mkdir()
         self.cached = self.cache / self.file.name
         self.cached.write_bytes(self.file.read_bytes())
+        return self.cache_owned_by(0)
+
+    def cache_owned_by(self, uid):
+        # Fake the cache owner so results do not depend on the user running the tests.
         original_stat = Path.stat
-        def root_stat(path, *args, **kwargs):
+
+        def owned_stat(path, *args, **kwargs):
             result = original_stat(path, *args, **kwargs)
             if path in (self.cache, self.cached):
                 fields = list(result)
-                fields[4] = 0
+                fields[4] = uid
                 return os.stat_result(fields)
             return result
-        return root_stat
+        return owned_stat
 
     def test_approved_root_cache_copy_is_admitted_after_download(self):
         root_stat = self.cache_copy()
@@ -73,8 +79,9 @@ class AdmissionTests(unittest.TestCase):
 
     def test_cache_requires_root_ownership_and_canonical_approved_archive(self):
         root_stat = self.cache_copy()
+        user_stat = self.cache_owned_by(1000)
         with mock.patch.object(common, 'PACKAGE_CACHE', self.cache, create=True):
-            with self.assertRaises(ValueError):
+            with mock.patch.object(Path, 'stat', user_stat), self.assertRaises(ValueError):
                 validate_plan(f'hyprland\t1.0-1\tfile://{self.cached}', self.catalog, self.repo)
             with mock.patch.object(Path, 'stat', root_stat):
                 self.cached.chmod(0o666)
