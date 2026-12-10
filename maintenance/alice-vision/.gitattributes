@@ -1,0 +1,3 @@
+*.patch -whitespace
+# Preserve the upstream source checksum, including its final space.
+alicevision.sh -whitespace

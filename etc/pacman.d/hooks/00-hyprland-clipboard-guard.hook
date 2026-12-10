@@ -1,0 +1,25 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = hyprland
+Target = hyprland-git
+Target = hyprland-bin
+Target = omarchy-hyprland-titlebars
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/bin/Hyprland
+Target = usr/bin/hyprland
+Target = usr/lib/omarchy-hyprland-titlebars/titlebars.so
+
+[Action]
+Description = Preserving the validated Hyprland clipboard fix...
+When = PreTransaction
+Exec = /usr/local/libexec/hyprland-clipboard-guard
+AbortOnFail
+NeedsTargets

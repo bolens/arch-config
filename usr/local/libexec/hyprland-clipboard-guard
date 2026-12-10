@@ -1,0 +1,72 @@
+#!/usr/bin/python3 -I
+"""Admit only the exact clipboard-tested archives selected by pacman."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+sys.path.insert(0, '/usr/local/lib')
+from hyprland_clipboard.common import STATE, REPO, NAMES, capture, digest, print_arguments, validate_plan, validate_pair
+
+
+def catalog():
+    path = STATE / 'approved.json'
+    if path.is_symlink() or path.stat().st_uid != 0 or path.stat().st_mode & 0o022:
+        raise ValueError('Approval catalogue is not root-owned and immutable to desktop users')
+    return json.loads(path.read_text())
+
+
+def main():
+    try:
+        approved = catalog()
+        if sys.argv[1:] == ['--check']:
+            held = set(capture('pacman-conf', 'IgnorePkg').split())
+            if held & NAMES:
+                raise ValueError('Permanent clipboard package holds are still configured')
+            if 'hyprland-clipboard' not in capture('pacman-conf', '--repo-list').splitlines():
+                raise ValueError('Validated local repository is missing')
+            entries = {(p['name'], p['version']): p for b in approved['builds'] for p in b['packages']}
+            for name in NAMES:
+                version = capture('pacman', '-Q', name).split()[1]
+                entry = entries.get((name, version))
+                binary = '/usr/bin/Hyprland' if name == 'hyprland' else '/usr/lib/omarchy-hyprland-titlebars/titlebars.so'
+                if not entry or digest(binary) != entry['binary_sha256']:
+                    raise ValueError('Installed package is not the validated artifact: ' + name)
+            print('Validated package pair is installed; automatic candidate admission is enabled without package holds.')
+            return 0
+        if sys.argv[1:] == ['--check-plan']:
+            selected = validate_plan(sys.stdin.read(), approved)
+            if not selected: raise ValueError('No protected package was selected')
+            print('Approved archives: ' + ', '.join(sorted(selected)))
+            return 0
+        if sys.argv[1:]:
+            raise ValueError('Usage: hyprland-clipboard-guard [--check|--check-plan]')
+        targets = sys.stdin.read(16384).splitlines()
+        needed = set()
+        for target in targets:
+            if target in NAMES: needed.add(target)
+            elif target in ('usr/bin/Hyprland', 'usr/bin/hyprland'): needed.add('hyprland')
+            elif target == 'usr/lib/omarchy-hyprland-titlebars/titlebars.so': needed.add('omarchy-hyprland-titlebars')
+            else: raise ValueError('Unvalidated replacement package: ' + target)
+        parent = Path(f'/proc/{os.getppid()}')
+        if parent.joinpath('exe').resolve() != Path('/usr/bin/pacman'):
+            raise ValueError('Use pacman or the normal Omarchy updater for protected packages')
+        argv = parent.joinpath('cmdline').read_bytes().decode().rstrip('\0').split('\0')
+        args = print_arguments(argv)
+        plan = subprocess.check_output(args, text=True, timeout=30, env={**os.environ, 'LC_ALL': 'C'})
+        selected = validate_plan(plan, approved)
+        if not needed or not needed <= selected.keys():
+            raise ValueError('Protected removal or replacement is not backed by tested package archives')
+        installed = {name: capture('pacman', '-Q', name).split()[1] for name in NAMES}
+        validate_pair(selected, installed, approved)
+        print('Clipboard regression approval verified for ' + ', '.join(sorted(needed)))
+        return 0
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        print('Refusing to replace or remove the validated Hyprland clipboard fix: ' + str(error)
+              + '\nRun hyprland-clipboard-update --prepare, then retry the normal full update.\n'
+                'The installed working pair is retained; no unvalidated candidate is admitted.', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

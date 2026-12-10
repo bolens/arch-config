@@ -41,8 +41,12 @@ runtime proof. A topic without an implementation stays explicitly unimplemented.
 
 ## Topic guides
 
+- [Hyprland clipboard update protection](../usr/share/doc/hyprland-clipboard-guard/README.md)
+
 - [Development environments](development-environments.md)
 
 - [Editor setup](../.vscode/README.md)
 
 - [Woodpecker validation transition](woodpecker-transition.md)
+
+- [AliceVision optional SYCL recipe repair](../maintenance/alice-vision/README.md)

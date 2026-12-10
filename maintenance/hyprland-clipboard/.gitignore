@@ -1,0 +1,8 @@
+/evidence/
+/validation/
+/build-deps/
+/tests/clipboard-owner
+/package/*.pkg.tar.*
+/package/*.tar.gz
+/package/src/
+/package/pkg/
