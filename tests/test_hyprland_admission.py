@@ -1,18 +1,23 @@
-import os
-from unittest import mock
 import contextlib
 import io
+import os
 import subprocess
-import importlib
-import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'usr/local/lib'))
 from hyprland_clipboard import common
-from hyprland_clipboard.common import CASES, digest, print_arguments, validate_plan, validate_proof, validate_pair
+from hyprland_clipboard.common import (
+    CASES,
+    digest,
+    print_arguments,
+    validate_pair,
+    validate_plan,
+    validate_proof,
+)
 
 
 class AdmissionTests(unittest.TestCase):
@@ -51,7 +56,8 @@ class AdmissionTests(unittest.TestCase):
         def root_stat(path, *args, **kwargs):
             result = original_stat(path, *args, **kwargs)
             if path in (self.cache, self.cached):
-                fields = list(result); fields[4] = 0
+                fields = list(result)
+                fields[4] = 0
                 return os.stat_result(fields)
             return result
         return root_stat
@@ -87,19 +93,23 @@ class AdmissionTests(unittest.TestCase):
         args = print_arguments(['pacman', '-U', str(self.file)])
         self.assertIn(str(self.file), args)
         for flags in [['-R', 'hyprland'], ['--remove', 'hyprland'], ['-Q', 'hyprland']]:
-            with self.assertRaises(ValueError): print_arguments(['pacman', *flags])
+            with self.assertRaises(ValueError):
+                print_arguments(['pacman', *flags])
 
     def test_pair_and_snapshot_must_match_the_same_tested_build(self):
         packages = [{'name': 'hyprland', 'version': '2-1'},
                     {'name': 'omarchy-hyprland-titlebars', 'version': '1-2'}]
-        database = self.repo / 'extra.db'; database.write_bytes(b'tested repository snapshot')
+        database = self.repo / 'extra.db'
+        database.write_bytes(b'tested repository snapshot')
         catalog = {'builds': [{'packages': packages, 'upstream': {'databases': {'extra': digest(database)}}}]}
         installed = {'hyprland': '1-1', 'omarchy-hyprland-titlebars': '1-1'}
-        with self.assertRaises(ValueError): validate_pair({'hyprland': packages[0]}, installed, catalog, self.repo)
+        with self.assertRaises(ValueError):
+            validate_pair({'hyprland': packages[0]}, installed, catalog, self.repo)
         selected = {item['name']: item for item in packages}
         validate_pair(selected, installed, catalog, self.repo)
         database.write_bytes(b'concurrently refreshed snapshot')
-        with self.assertRaises(ValueError): validate_pair(selected, installed, catalog, self.repo)
+        with self.assertRaises(ValueError):
+            validate_pair(selected, installed, catalog, self.repo)
 
     def test_build_log_preserves_output_and_failure_status(self):
         common.LOG = self.repo / 'build.log'
@@ -121,11 +131,19 @@ class AdmissionTests(unittest.TestCase):
         valid = self.proof()
         validate_proof(valid)
         for field, value in [('plugin_load', 'failed'), ('anonymous_growth_kib', 65536), ('compositor_alive', False)]:
-            proof = self.proof(); proof['regression'][field] = value
-            with self.assertRaises(ValueError): validate_proof(proof)
-        proof = self.proof(); proof['regression']['cases'][0]['bytes'] = 1
-        with self.assertRaises(ValueError): validate_proof(proof)
-        proof = self.proof(); proof['regression']['cases'].pop()
-        with self.assertRaises(ValueError): validate_proof(proof)
-        proof = self.proof(); proof['packages'].pop()
-        with self.assertRaises(ValueError): validate_proof(proof)
+            proof = self.proof()
+            proof['regression'][field] = value
+            with self.assertRaises(ValueError):
+                validate_proof(proof)
+        proof = self.proof()
+        proof['regression']['cases'][0]['bytes'] = 1
+        with self.assertRaises(ValueError):
+            validate_proof(proof)
+        proof = self.proof()
+        proof['regression']['cases'].pop()
+        with self.assertRaises(ValueError):
+            validate_proof(proof)
+        proof = self.proof()
+        proof['packages'].pop()
+        with self.assertRaises(ValueError):
+            validate_proof(proof)
