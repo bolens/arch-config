@@ -2,3 +2,7 @@
 /src/
 /pkg/
 /evidence/
+# makepkg clones git sources here when SRCDEST is unset
+/AliceVision/
+/MeshSDFilter/
+*.src.tar.*
