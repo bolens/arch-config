@@ -41,10 +41,34 @@ inventory failures are detected before copying, and `pkglist.txt` is replaced
 only after successful capture. The fallback `/boot/limine/limine.conf` source
 retains its nested path in the capture.
 
-The tracked `config-backup.timer` and service still invoke the helper without
-`--apply`, so they now preview. An operator must review and explicitly update
-the installed invocation to enable local capture with the intended user root
-and destination. Repository delivery does not change or restart that timer.
+Files the capturing account cannot read are treated as private by permission:
+capture skips them with a `Skipping unreadable private path` notice. A required
+source that cannot be read still fails the capture.
+
+### Nightly capture pull request
+
+The tracked `config-backup.timer` runs
+[`scripts/publish-capture.py`](scripts/publish-capture.py) as the `rsync-backup`
+account in its dedicated checkout, which must stay on the `capture/nightly`
+branch. Each run discards that branch's local state, rebuilds it from current
+`main`, runs `main`'s `sync.fish --apply`, and commits any drift. It then
+force-pushes `capture/nightly` and opens or updates one pull request. When the
+host matches `main` it closes that pull request and deletes the branch. It never
+pushes to `main`; merging stays a reviewed decision under the
+[delivery playbook](RELEASING.md).
+
+Fix unwanted changes on the host or in the capture exclusions, not on the
+branch: the next run replaces it. Closing the pull request without merging does
+not stop capture; the next run with drift opens a new one. Without `--publish`
+the helper only commits locally. Install changes to the helper itself by merging
+them; the service runs the copy from the previous capture, so they take effect
+one night later.
+
+The service reads `/etc/credstore/arch-config-capture.github-token`, a
+fine-grained token limited to this repository with pull request read and write
+access, and pushes with the account's SSH key. It sees only the captured user
+folders, bound read-only into its namespace. See the
+[nightly capture specification](specs/005-nightly-capture-pr/spec.md).
 
 Verify capture with disposable fixtures:
 

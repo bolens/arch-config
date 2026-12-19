@@ -127,6 +127,33 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual((self.dest / relative).read_text(), "guard recovery fixture\n")
         self.assertFalse((self.dest / "var").exists())
 
+    @unittest.skipIf(os.geteuid() == 0, "root can read every fixture")
+    def test_unreadable_private_entries_are_skipped_visibly(self):
+        dropin = self.source / "etc/systemd/system/private.service.d"
+        dropin.mkdir(parents=True)
+        (dropin / "credentials.conf").write_text("PRIVATE_FIXTURE\n")
+        (self.source / "etc/systemd/system/public.service").write_text("[Unit]\n")
+        (self.user / "environment.d").mkdir()
+        (self.user / "environment.d/private.conf").write_text("PRIVATE_FIXTURE\n")
+        (self.user / "environment.d/public.conf").write_text("PUBLIC=1\n")
+        (self.user / "environment.d/private.conf").chmod(0)
+        dropin.chmod(0)
+        self.addCleanup(dropin.chmod, 0o700)
+        result = self.run_capture("--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Skipping unreadable private path: etc/systemd/system/private.service.d", result.stderr)
+        self.assertIn("Skipping unreadable private path: environment.d/private.conf", result.stderr)
+        self.assertTrue((self.dest / "etc/systemd/system/public.service").is_file())
+        self.assertTrue((self.dest / "user-config/environment.d/public.conf").is_file())
+        self.assertFalse((self.dest / "etc/systemd/system/private.service.d").exists())
+        self.assertNotIn(b"PRIVATE_FIXTURE", b"".join(self.snapshot().values()))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read every fixture")
+    def test_unreadable_required_source_still_fails(self):
+        (self.source / "etc/fstab").chmod(0)
+        result = self.run_capture("--apply")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Capture failed", result.stderr)
     def test_java_guard_recovery_inputs_are_captured_without_runtime_state(self):
         paths = ("etc/pacman.d/hooks/06-desktop-java4shell-lock.hook",
                  "etc/pacman.d/hooks/95-desktop-java4shell.hook",
