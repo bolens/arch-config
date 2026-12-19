@@ -43,6 +43,8 @@ runtime proof. A topic without an implementation stays explicitly unimplemented.
 
 - [Hyprland clipboard update protection](../usr/share/doc/hyprland-clipboard-guard/README.md)
 
+- [Desktop Java runtime guard](desktop-java4shell.md)
+
 - [Development environments](development-environments.md)
 
 - [Editor setup](../.vscode/README.md)
