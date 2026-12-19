@@ -64,6 +64,15 @@ printf 'System source: %s\nUser config source: %s\nDestination: %s\n' "$source_r
 # No deletion, link dereference, Git writes, network calls, or credential setup.
 # Ignored source names are excluded before copying, not merely hidden from git add.
 set excludes --exclude=private.fish --exclude=fish_variables\* --exclude=\*history\* --exclude=\*.log --exclude=\*.db\* --exclude=\*.sqlite\* --exclude=\*.sock --exclude=\*.pid --exclude=\*.key --exclude=\*.pem --exclude=\*.env --exclude=\*secret\* --exclude=\*credential\* --exclude=\*token\*
+# Entries the capturing account cannot read are private by permission. Skip them
+# visibly instead of failing; a required source itself must still be readable.
+function private_excludes --argument-names root relative
+    for path in (find "$root/$relative" -mindepth 1 \( ! -readable -o -type d ! -executable \) -prune -print)
+        set -l private (string replace -- "$root/" '' "$path")
+        echo "Skipping unreadable private path: $private" >&2
+        printf '%s\n' "--exclude=/$private"
+    end
+end
 set sources etc/makepkg.conf etc/pacman.conf etc/fstab etc/environment etc/sysctl.d etc/systemd etc/security/limits.conf etc/udev/rules.d etc/ananicy.d
 # Keep the local clipboard fix's protection recoverable without capturing runtime state.
 for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/local/libexec/hyprland-clipboard-publish usr/local/bin/hyprland-clipboard-update usr/share/doc/hyprland-clipboard-guard/README.md
@@ -105,7 +114,7 @@ if test (count $packages) -eq 0
     exit 1
 end
 for relative in $sources
-    rsync $flags $excludes --relative -- "$source_root/./$relative" "$destination/"
+    rsync $flags $excludes (private_excludes "$source_root" $relative) --relative -- "$source_root/./$relative" "$destination/"
     or begin
         echo 'Capture failed; review any partial local changes before retrying' >&2
         exit 1
@@ -119,7 +128,7 @@ for directory in fish environment.d
             mkdir -p -- "$destination/user-config"
             or exit 1
         end
-        rsync $flags $excludes --relative -- "$user_config_root/./$directory" "$destination/user-config/"
+        rsync $flags $excludes (private_excludes "$user_config_root" $directory) --relative -- "$user_config_root/./$directory" "$destination/user-config/"
         or begin
             echo 'Capture failed; review any partial local changes before retrying' >&2
             exit 1
