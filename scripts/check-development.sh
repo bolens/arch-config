@@ -7,7 +7,7 @@ while IFS= read -r -d '' file; do
   fish --no-execute "$file"
 done < <(git ls-files -z -- '*.fish')
 shellcheck scripts/check-development.sh
-ruff check scripts/development-container.py scripts/publish-capture.py tests
+ruff check .
 actionlint
 zizmor --offline --min-severity medium --min-confidence medium .github
 markdownlint-cli2 'docs/development-environments.md' 'specs/002-development-environments/*.md'
