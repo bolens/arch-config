@@ -105,7 +105,8 @@ class PublishCaptureTests(unittest.TestCase):
 
     def origin_branch(self):
         result = subprocess.run(["git", "-C", str(self.origin), "rev-parse", "-q", "--verify",
-                                 f"refs/heads/{BRANCH}"], env=self.env, capture_output=True, text=True)
+                                 f"refs/heads/{BRANCH}"], env=self.env, capture_output=True, text=True,
+                                check=False)
         return result.stdout.strip()
 
     def methods(self):
@@ -138,7 +139,7 @@ class PublishCaptureTests(unittest.TestCase):
         self.assertEqual(self.git("-C", str(self.origin), "rev-parse", "main"), main)
         self.assertEqual(self.methods(), [("GET", "/repos/owner/arch-config/pulls"),
                                           ("POST", "/repos/owner/arch-config/pulls")])
-        _, path, body, auth = self.server.requests[-1]
+        _, _, body, auth = self.server.requests[-1]
         self.assertEqual((body["head"], body["base"]), (BRANCH, "main"))
         self.assertIn("state.txt", body["body"])
         self.assertEqual(auth, "Bearer fixture-token")

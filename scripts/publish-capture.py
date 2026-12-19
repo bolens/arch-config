@@ -139,7 +139,7 @@ def run(args):
     if capture.returncode != 0:
         raise Failure(f"sync.fish exited {capture.returncode}; nothing was published")
     git(repo, "add", "-A")
-    date = datetime.date.today().isoformat()
+    date = datetime.datetime.now().astimezone().date().isoformat()
     changes, listed = describe(repo, base_ref)
 
     if not changes:
