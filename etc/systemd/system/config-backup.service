@@ -1,13 +1,19 @@
 [Unit]
-Description=Daily Arch Config Backup to GitHub
+Description=Capture Arch config drift into a reviewed GitHub PR
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
 User=rsync-backup
-# The path to your friendly sync script
-ExecStart=/usr/bin/fish /home/rsync-backup/gh-configs/sync.fish
+# Rebuilds capture/nightly in the dedicated checkout from main, runs main's
+# sync.fish, and opens, updates or closes one PR. It never pushes to main.
+ExecStart=/usr/bin/python3 -I /home/rsync-backup/gh-configs/scripts/publish-capture.py --publish --repository /home/rsync-backup/gh-configs --user-config-root /run/config-capture/user-config --ssh-key /home/rsync-backup/.ssh/bolens@duck
+# Fine-grained token limited to this repository's pull requests.
+LoadCredential=github-token:/etc/credstore/arch-config-capture.github-token
+# Expose only the captured user folders, independent of home-directory ACLs.
+BindReadOnlyPaths=/home/panda/.config/fish:/run/config-capture/user-config/fish
+BindReadOnlyPaths=-/home/panda/.config/environment.d:/run/config-capture/user-config/environment.d
 
 [Install]
 WantedBy=multi-user.target
