@@ -65,8 +65,9 @@ printf 'System source: %s\nUser config source: %s\nDestination: %s\n' "$source_r
 # Ignored source names are excluded before copying, not merely hidden from git add.
 set excludes --exclude=private.fish --exclude=fish_variables\* --exclude=\*history\* --exclude=\*.log --exclude=\*.db\* --exclude=\*.sqlite\* --exclude=\*.sock --exclude=\*.pid --exclude=\*.key --exclude=\*.pem --exclude=\*.env --exclude=\*secret\* --exclude=\*credential\* --exclude=\*token\*
 set sources etc/makepkg.conf etc/pacman.conf etc/fstab etc/environment etc/sysctl.d etc/systemd etc/security/limits.conf etc/udev/rules.d etc/ananicy.d
-# Keep the local clipboard fix's protection recoverable without capturing runtime state.
-for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/local/libexec/hyprland-clipboard-publish usr/local/bin/hyprland-clipboard-update usr/share/doc/hyprland-clipboard-guard/README.md
+# Keep the local clipboard fix's and desktop Java guard's protection recoverable
+# without capturing runtime state or replacement runtimes.
+for relative in etc/pacman.d/hyprland-clipboard.conf etc/pacman.d/hooks/00-hyprland-clipboard-guard.hook usr/local/libexec/hyprland-clipboard-guard usr/local/libexec/hyprland-clipboard-publish usr/local/bin/hyprland-clipboard-update usr/share/doc/hyprland-clipboard-guard/README.md etc/pacman.d/hooks/06-desktop-java4shell-lock.hook etc/pacman.d/hooks/95-desktop-java4shell.hook usr/local/libexec/desktop-java4shell
     if test -f "$source_root/$relative"
         set -a sources $relative
     end

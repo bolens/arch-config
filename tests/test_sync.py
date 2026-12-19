@@ -127,6 +127,27 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual((self.dest / relative).read_text(), "guard recovery fixture\n")
         self.assertFalse((self.dest / "var").exists())
 
+    def test_java_guard_recovery_inputs_are_captured_without_runtime_state(self):
+        paths = ("etc/pacman.d/hooks/06-desktop-java4shell-lock.hook",
+                 "etc/pacman.d/hooks/95-desktop-java4shell.hook",
+                 "usr/local/libexec/desktop-java4shell")
+        runtime = ("var/lib/desktop-java4shell/bitwig.permissions.json",
+                   "var/lib/desktop-java4shell/runtimes/bitwig/release")
+        for relative in (*paths, *runtime):
+            path = self.source / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("java guard fixture\n")
+        result = self.run_capture("--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for relative in paths:
+            self.assertEqual((self.dest / relative).read_text(), "java guard fixture\n")
+        self.assertFalse((self.dest / "var").exists())
+
+    def test_absent_optional_guards_are_skipped(self):
+        result = self.run_capture("--apply")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.dest / "usr").exists())
+
     def test_copy_failure_is_reported(self):
         self.stub("rsync", "exit 23\n")
         result = self.run_capture("--apply")
