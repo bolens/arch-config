@@ -154,3 +154,14 @@ class AdmissionTests(unittest.TestCase):
         proof['packages'].pop()
         with self.assertRaises(ValueError):
             validate_proof(proof)
+
+class BuilderContainerTests(unittest.TestCase):
+    def test_container_installs_omarchy_patched_aquamarine(self):
+        # CachyOS can publish a higher-release aquamarine without Omarchy's
+        # IOutput::showsAdoptedPicture, which the Hyprland recipe compiles against.
+        from hyprland_clipboard import builder
+        text = builder.containerfile('docker.io/library/archlinux@sha256:0')
+        install = next(line for line in text.splitlines() if 'pacman -S --needed' in line)
+        self.assertIn(' omarchy/aquamarine', install)
+        self.assertTrue(text.startswith('FROM docker.io/library/archlinux@sha256:0\n'))
+        self.assertIn("NOPASSWD: /usr/bin/pacman\\n' >", text)

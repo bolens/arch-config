@@ -134,6 +134,29 @@ def prepare_recipes(job, versions, serial):
     return selected
 
 
+# Omarchy ships patched builds of these Hyprland dependencies. A CachyOS
+# rebuild of the same upstream version can outrank them (aquamarine 0.16.0-2.1
+# over Omarchy's 0.16.0-1.2) while lacking the API the recipe needs, such as
+# IOutput::showsAdoptedPicture. Pin them to the Omarchy repository.
+OMARCHY_BUILDS = ('aquamarine',)
+
+
+def containerfile(pinned_base):
+    omarchy = ' '.join('omarchy/' + name for name in OMARCHY_BUILDS)
+    return f'''FROM {pinned_base}
+COPY pacman.conf /etc/pacman.conf
+COPY keyrings/ /usr/share/pacman/keyrings/
+COPY sync/ /var/lib/pacman/sync/
+COPY signatures/ /snapshot-signatures/
+COPY snapshot-download /usr/local/bin/snapshot-download
+RUN pacman-key --init && pacman-key --populate && pacman -Suu --noconfirm && pacman -S --needed --noconfirm base-devel git sudo python cmake ninja glaze hyprland-protocols hyprwayland-scanner xorgproto mesa xorg-xwayland wl-clipboard xclip {omarchy}
+RUN useradd -m -u 1000 builder && printf 'builder ALL=(root) NOPASSWD: /usr/bin/pacman\\n' > /etc/sudoers.d/builder-pacman && chmod 440 /etc/sudoers.d/builder-pacman
+LABEL io.panda.hyprland-clipboard=true
+USER 1000:1000
+WORKDIR /work
+'''
+
+
 def build(job, config):
     context = job / 'context'
     context.mkdir()
@@ -173,18 +196,7 @@ fi
     run('podman', 'pull', 'docker.io/library/archlinux:base-devel')
     base = json.loads(capture('podman', 'image', 'inspect', 'docker.io/library/archlinux:base-devel'))[0]
     pinned_base = base['RepoDigests'][0]
-    dockerfile = f'''FROM {pinned_base}
-COPY pacman.conf /etc/pacman.conf
-COPY keyrings/ /usr/share/pacman/keyrings/
-COPY sync/ /var/lib/pacman/sync/
-COPY signatures/ /snapshot-signatures/
-COPY snapshot-download /usr/local/bin/snapshot-download
-RUN pacman-key --init && pacman-key --populate && pacman -Suu --noconfirm && pacman -S --needed --noconfirm base-devel git sudo python cmake ninja glaze hyprland-protocols hyprwayland-scanner xorgproto mesa xorg-xwayland wl-clipboard xclip
-RUN useradd -m -u 1000 builder && printf 'builder ALL=(root) NOPASSWD: /usr/bin/pacman\\n' > /etc/sudoers.d/builder-pacman && chmod 440 /etc/sudoers.d/builder-pacman
-LABEL io.panda.hyprland-clipboard=true
-USER 1000:1000
-WORKDIR /work
-'''
+    dockerfile = containerfile(pinned_base)
     (context / 'Containerfile').write_text(dockerfile)
     image = 'localhost/hyprland-clipboard-base:' + job.name
     run('podman', 'build', '--layers', '--memory=6g', '--cpu-quota=800000', '-t', image, context)
